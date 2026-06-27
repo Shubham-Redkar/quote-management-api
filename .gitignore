@@ -1,0 +1,23 @@
+# Node.js
+node_modules/
+dist/
+
+# Environment files
+.env
+
+# Prisma
+prisma/dev.db
+prisma/dev.db-journal
+
+# Python
+fastapi-service/.venv/
+fastapi-service/__pycache__/
+fastapi-service/*.pyc
+fastapi-service/.pytest_cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# VS Code
+.vscode/
