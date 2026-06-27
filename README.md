@@ -1,14 +1,16 @@
 # Quote Management API
 
-A backend REST API built using **Node.js, TypeScript, Express, Prisma ORM, and PostgreSQL**. The application manages quote requests and integrates with a FastAPI service to generate AI-powered analysis for each quote.
+A RESTful backend API built using **Node.js, TypeScript, Express, Prisma ORM, and PostgreSQL** for managing quote requests. The project also includes a **FastAPI mock service** that simulates AI-powered quote analysis.
+
+> **Note:** This repository contains both the Express backend and the FastAPI mock service required for the assignment.
 
 ---
 
 # Features
 
 * Create a new quote
-* Get all quotes
-* Get a quote by ID
+* Retrieve all quotes
+* Retrieve a quote by ID
 * Update quote status
 * Analyze quotes using a FastAPI service
 * Pagination
@@ -20,69 +22,62 @@ A backend REST API built using **Node.js, TypeScript, Express, Prisma ORM, and P
 
 # Tech Stack
 
+### Backend
+
 * Node.js
 * TypeScript
 * Express.js
-* Prisma ORM
+
+### Database
+
 * PostgreSQL
+* Prisma ORM
+
+### Validation
+
+* Zod
+
+### AI Service
+
 * FastAPI
 * Axios
-* Zod
 
 ---
 
 # Project Structure
 
 ```text
-src/
+quote-management-api/
 │
-├── controllers/
-│
-├── generated/
-│
-├── middleware/
+├── fastapi-service/
+│   ├── main.py
+│   └── requirements.txt
 │
 ├── prisma/
 │
-├── routes/
+├── src/
+│   ├── controllers/
+│   ├── generated/
+│   ├── middleware/
+│   ├── prisma/
+│   ├── routes/
+│   ├── schemas/
+│   ├── services/
+│   │   ├── clients/
+│   │   │   └── fastapi.client.ts
+│   │   ├── analysis.service.ts
+│   │   └── quote.service.ts
+│   ├── utils/
+│   ├── app.ts
+│   └── server.ts
 │
-├── schemas/
-│
-├── services/
-│   ├── clients/
-│   │   └── fastapi.client.ts
-│   │
-│   ├── analysis.service.ts
-│   └── quote.service.ts
-│
-├── utils/
-│
-├── app.ts
-└── server.ts
+├── package.json
+├── prisma.config.ts
+├── tsconfig.json
+├── .env.example
+├── .gitignore
+└── README.md
 ```
-
----
-
-# Database Schema
-
-## QuoteRequest
-
-* id
-* customer
-* project
-* status
-* estimatedValue
-* createdAt
-* updatedAt
-
-## AnalysisResult
-
-* id
-* quoteId
-* risk
-* confidence
-* missingItems
-* analyzedAt
 
 ---
 
@@ -94,9 +89,7 @@ src/
 POST /api/quotes
 ```
 
-Creates a new quote.
-
-### Request
+**Request**
 
 ```json
 {
@@ -117,15 +110,14 @@ GET /api/quotes
 Supports:
 
 * Pagination
-* Search
 
-### Examples
-
-```http
+```
 GET /api/quotes?page=1&limit=10
 ```
 
-```http
+* Search
+
+```
 GET /api/quotes?search=warehouse
 ```
 
@@ -137,7 +129,7 @@ GET /api/quotes?search=warehouse
 GET /api/quotes/:id
 ```
 
-Returns quote details along with its analysis (if available).
+Returns the requested quote.
 
 ---
 
@@ -147,20 +139,20 @@ Returns quote details along with its analysis (if available).
 PATCH /api/quotes/:id/status
 ```
 
-Allowed values:
-
-* NEW
-* IN_REVIEW
-* NEEDS_INFO
-* COMPLETED
-
-### Request
+**Request**
 
 ```json
 {
   "status": "IN_REVIEW"
 }
 ```
+
+Allowed values:
+
+* NEW
+* IN_REVIEW
+* NEEDS_INFO
+* COMPLETED
 
 ---
 
@@ -172,10 +164,38 @@ POST /api/quotes/:id/analyze
 
 Workflow:
 
-1. Find the quote
-2. Call the FastAPI `/analyze` endpoint
-3. Save or update the analysis in PostgreSQL
-4. Return the analysis result
+1. Retrieve the quote.
+2. Send the quote ID to the FastAPI service.
+3. Receive the AI analysis.
+4. Store or update the analysis in PostgreSQL.
+5. Return the analysis.
+
+---
+
+# Database Schema
+
+## QuoteRequest
+
+| Field          | Type        |
+| -------------- | ----------- |
+| id             | UUID        |
+| customer       | String      |
+| project        | String      |
+| status         | QuoteStatus |
+| estimatedValue | Float       |
+| createdAt      | DateTime    |
+| updatedAt      | DateTime    |
+
+### AnalysisResult
+
+| Field        | Type     |
+| ------------ | -------- |
+| id           | UUID     |
+| quoteId      | UUID     |
+| risk         | String   |
+| confidence   | Int      |
+| missingItems | String[] |
+| analyzedAt   | DateTime |
 
 ---
 
@@ -183,12 +203,14 @@ Workflow:
 
 The API validates:
 
-* Customer is required
-* Project is required
-* Estimated value must be positive
-* Status must be valid
+* Customer name
+* Project name
+* Estimated value
+* Quote status
 * Pagination parameters
 * Search query
+
+Invalid requests return **400 Bad Request**.
 
 ---
 
@@ -196,10 +218,10 @@ The API validates:
 
 The application handles:
 
-* Invalid request (400)
-* Quote not found (404)
-* FastAPI unavailable (502)
-* Internal server/database errors (500)
+* **400** – Invalid request
+* **404** – Quote not found
+* **500** – Internal server/database error
+* **502** – FastAPI service unavailable
 
 ---
 
@@ -208,7 +230,7 @@ The application handles:
 Create a `.env` file in the project root.
 
 ```env
-DATABASE_URL=your_postgresql_connection_string
+DATABASE_URL=postgresql://username:password@localhost:5432/quote_management_db
 FASTAPI_URL=http://localhost:8000
 PORT=3000
 ```
@@ -221,15 +243,10 @@ Clone the repository
 
 ```bash
 git clone <repository-url>
-```
-
-Move into the project
-
-```bash
 cd quote-management-api
 ```
 
-Install dependencies
+Install Node.js dependencies
 
 ```bash
 npm install
@@ -247,25 +264,76 @@ Run database migrations
 npx prisma migrate dev
 ```
 
-Start the development server
+---
+
+# Running the FastAPI Service
+
+Open a new terminal.
 
 ```bash
+cd fastapi-service
+```
+
+Create a virtual environment
+
+```bash
+python -m venv .venv
+```
+
+Activate it
+
+**Windows**
+
+```bash
+.venv\Scripts\activate
+```
+
+**Linux/macOS**
+
+```bash
+source .venv/bin/activate
+```
+
+Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+Run the FastAPI server
+
+```bash
+uvicorn main:app --reload
+```
+
+The FastAPI service runs on:
+
+```
+http://localhost:8000
+```
+
+---
+
+# Running the Express Server
+
+Open another terminal.
+
+```bash
+npm install
 npm run dev
 ```
 
-Build the project
+The Express server runs on:
 
-```bash
-npm run build
+```
+http://localhost:3000
 ```
 
 ---
 
 # FastAPI Integration
 
-The backend communicates with the FastAPI service using Axios.
-
-Request sent to FastAPI:
+The Express backend sends:
 
 ```json
 {
@@ -273,20 +341,22 @@ Request sent to FastAPI:
 }
 ```
 
-Expected response:
+to the FastAPI service.
+
+Example response:
 
 ```json
 {
   "risk": "Medium",
   "confidence": 91,
-  "missingItems": [
+  "missing_items": [
     "Structural drawings",
     "Load requirements"
   ]
 }
 ```
 
-The analysis is then stored in the `AnalysisResult` table using Prisma.
+The analysis is then stored in the `AnalysisResult` table.
 
 ---
 
@@ -299,17 +369,14 @@ The analysis is then stored in the `AnalysisResult` table using Prisma.
 
 # Future Improvements
 
-* Logging middleware
-* Request ID middleware
-* Swagger/OpenAPI documentation
-* Docker support
-* Unit tests
 * Authentication & Authorization
+* Swagger/OpenAPI Documentation
+* Unit & Integration Tests
+* Docker Support
+* Redis Caching
 
 ---
 
 # Author
 
 **Shubham Hemant Redkar**
-
-Internship Assignment
